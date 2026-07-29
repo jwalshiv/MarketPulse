@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Market Pulse">
+<meta name="theme-color" content="#0D1117">
+<title>Market Pulse</title>
+<style>
+  :root{
+    --bg:#0D1117;
+    --panel:#151B23;
+    --line:#28323E;
+    --ink:#E7E9EC;
+    --ink-dim:#8B96A3;
+    --gain:#48B981;
+    --loss:#E2564C;
+    --amber:#D9A63D;
+    --font-serif: Iowan Old Style, "Palatino Linotype", Georgia, serif;
+    --font-mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-sans);
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  .bg-layer{
+    position:fixed;
+    top:-10%; left:-10%;
+    width:120%; height:140%;
+    z-index:0;
+    pointer-events:none;
+    background-image:
+      radial-gradient(circle at 18% 20%, rgba(217,166,61,0.07), transparent 40%),
+      radial-gradient(circle at 82% 65%, rgba(72,185,129,0.06), transparent 40%),
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: auto, auto, 44px 44px, 44px 44px;
+    will-change: transform;
+  }
+
+  .tape-wrap{
+    position:relative; z-index:2;
+    background:#000;
+    border-bottom:1px solid var(--line);
+    overflow:hidden;
+    white-space:nowrap;
+    padding:8px 0;
+  }
+  .tape{
+    display:inline-block;
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    letter-spacing:0.02em;
+    animation:scroll 32s linear infinite;
+    padding-left:100%;
+  }
+  .tape span{ margin-right:36px; }
+  .tape .up{color:var(--gain);}
+  .tape .down{color:var(--loss);}
+  @keyframes scroll{ from{transform:translateX(0);} to{transform:translateX(-100%);} }
+  @media (prefers-reduced-motion: reduce){ .tape{animation:none; padding-left:0;} }
+
+  .wrap{position:relative; z-index:2; max-width:1080px; margin:0 auto; padding:36px 20px 60px;}
+
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-bottom:28px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px;
+  }
+  h1{ font-family:var(--font-serif); font-weight:600; font-size:34px; margin:0; letter-spacing:0.01em; }
+  .subtitle{color:var(--ink-dim); font-size:14px; margin-top:6px;}
+  .status{
+    display:flex; align-items:center; gap:8px;
+    font-family:var(--font-mono); font-size:12px; color:var(--amber);
+    border:1px solid var(--amber); padding:6px 12px; border-radius:999px;
+    cursor:pointer; background:none;
+  }
+  .dot{
+    width:7px; height:7px; border-radius:50%; background:var(--amber);
+    animation:pulse 1.8s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(217,166,61,0.5);}
+    70%{box-shadow:0 0 0 6px rgba(217,166,61,0);}
+    100%{box-shadow:0 0 0 0 rgba(217,166,61,0);}
+  }
+
+  .reveal{
+    opacity:0;
+    transform:translateY(28px);
+    transition:opacity 0.7s cubic-bezier(.16,.84,.44,1), transform 0.7s cubic-bezier(.16,.84,.44,1);
+  }
+  .reveal.visible{ opacity:1; transform:translateY(0); }
+  @media (prefers-reduced-motion: reduce){
+    .reveal{ opacity:1; transform:none; transition:none; }
+  }
+
+  .indices{ display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-bottom:36px; }
+  @media (max-width:720px){ .indices{grid-template-columns:1fr;} }
+
+  .card{
+    background:linear-gradient(180deg, var(--panel), #121821);
+    border:1px solid var(--line); border-radius:10px;
+    padding:20px 22px 18px; position:relative; overflow:hidden; min-height:200px;
+    box-shadow:0 12px 30px -18px rgba(0,0,0,0.6);
+  }
+  .card .name{
+    font-size:14.5px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase;
+    color:var(--ink); margin-bottom:12px; padding-bottom:8px;
+    border-bottom:2px solid var(--amber); display:inline-block;
+  }
+  .card .value{ font-family:var(--font-mono); font-size:30px; font-weight:600; line-height:1; }
+  .card .delta{ font-family:var(--font-mono); font-size:14px; margin-top:8px; display:flex; align-items:center; gap:6px; }
+  .card .arrow{font-size:13px;}
+  .up{color:var(--gain);} .down{color:var(--loss);} .flat{color:var(--ink-dim);}
+  .card .prevclose{ margin-top:12px; font-size:11.5px; color:var(--ink-dim); border-top:1px dashed var(--line); padding-top:10px; }
+  .spark-wrap{ margin-top:14px; }
+  .skeleton{ opacity:0.35; }
+
+  .section-label{ font-family:var(--font-serif); font-size:20px; margin:0 0 6px; }
+  .section-sub{ color:var(--ink-dim); font-size:13px; margin-bottom:20px; }
+
+  .news-list{ display:flex; flex-direction:column; gap:10px; margin-bottom:32px; }
+  .news-item{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:14px 18px; display:flex; justify-content:space-between; gap:16px; align-items:baseline;
+    text-decoration:none; color:var(--ink); transition:border-color 0.15s ease, transform 0.15s ease;
+  }
+  .news-item:hover{ border-color:var(--amber); transform:translateX(2px); }
+  .news-item .headline{ font-size:14px; line-height:1.4; }
+  .news-item .meta{ font-family:var(--font-mono); font-size:11px; color:var(--ink-dim); white-space:nowrap; }
+
+  footer{ position:relative; z-index:2; color:var(--ink-dim); font-size:12px; line-height:1.6; border-top:1px solid var(--line); padding-top:18px; }
+  footer strong{color:var(--ink);}
+  .err{ color:var(--loss); font-size:13px; margin-bottom:16px; }
+
+  @keyframes haloPulse{
+    0%,100%{ transform:scale(1); opacity:0.25; }
+    50%{ transform:scale(1.6); opacity:0.05; }
+  }
+  .spark-dot-halo{ transform-origin:center; transform-box:fill-box; }
+</style>
+</head>
+<body>
+
+<div class="bg-layer" id="bgLayer"></div>
+
+<div class="tape-wrap">
+  <div class="tape" id="tape">
+    <span>Loading live data…</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="reveal">
+    <div>
+      <h1>Market Pulse</h1>
+      <div class="subtitle" id="subtitle">Loading…</div>
+    </div>
+    <button class="status" id="refreshBtn" title="Refresh now">
+      <span class="dot"></span> <span id="statusText">LIVE — TAP TO REFRESH</span>
+    </button>
+  </header>
+
+  <div id="errBox"></div>
+
+  <div class="indices" id="indices">
+    <div class="card skeleton"><div class="name">Dow Jones Industrial Average</div><div class="value">—</div></div>
+    <div class="card skeleton"><div class="name">S&amp;P 500</div><div class="value">—</div></div>
+    <div class="card skeleton"><div class="name">Nasdaq Composite</div><div class="value">—</div></div>
+  </div>
+
+  <div class="section-label reveal">What's driving the market</div>
+  <div class="section-sub reveal">Latest market and Fed-related headlines, refreshed every few minutes.</div>
+  <div class="news-list" id="newsList">
+    <div class="news-item"><span class="headline">Loading headlines…</span></div>
+  </div>
+
+  <footer class="reveal">
+    <strong>About this data:</strong> Index prices come from a free delayed feed (roughly 15 minutes behind real time) and refresh automatically about once a minute. Headlines are pulled from Google News and refresh every few minutes. Sparklines show the last 20 actual trading-day closes. This is a personal dashboard, not a trading tool — for real-time execution decisions, check a broker or exchange feed directly.
+  </footer>
+
+</div>
+
+<script>
+const fmt = (n, d=2) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtInt = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
+let sparkCounter = 0;
+
+function smoothPath(pts){
+  if(pts.length < 2) return '';
+  if(pts.length === 2) return `M${pts[0][0]},${pts[0][1]} L${pts[1][0]},${pts[1][1]}`;
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for(let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[i === 0 ? i : i - 1];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2 >= pts.length ? i + 1 : i + 2];
+    const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${cp1x.toFixed(2)},${cp1y.toFixed(2)} ${cp2x.toFixed(2)},${cp2y.toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
+  }
+  return d;
+}
+
+function sparklineMarkup(points, isUp){
+  if(!points || points.length < 2) return '';
+  const w = 240, h = 64, pad = 6;
+  const min = Math.min(...points), max = Math.max(...points);
+  const range = (max - min) || 1;
+  const step = (w - pad*2) / (points.length - 1);
+  const coords = points.map((p, i) => [
+    pad + i * step,
+    pad + (1 - (p - min) / range) * (h - pad*2)
+  ]);
+  const lineD = smoothPath(coords);
+  const areaD = `${lineD} L${coords[coords.length-1][0].toFixed(2)},${h-pad} L${coords[0][0].toFixed(2)},${h-pad} Z`;
+  const color = isUp ? '#48B981' : '#E2564C';
+  const last = coords[coords.length - 1];
+  const gid = `sg${sparkCounter++}`;
+
+  const gridLines = [0.25, 0.5, 0.75].map(f =>
+    `<line x1="${pad}" y1="${(pad + f*(h-pad*2)).toFixed(1)}" x2="${w-pad}" y2="${(pad + f*(h-pad*2)).toFixed(1)}" stroke="#28323E" stroke-width="1" stroke-dasharray="2,4" opacity="0.5"/>`
+  ).join('');
+
+  return `<svg class="spark-svg" width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0.35"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    ${gridLines}
+    <path class="spark-area" d="${areaD}" fill="url(#${gid})" opacity="0"/>
+    <path class="spark-line" d="${lineD}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linecap="round"/>
+    <circle class="spark-dot-halo" cx="${last[0].toFixed(2)}" cy="${last[1].toFixed(2)}" r="7" fill="${color}" opacity="0"/>
+    <circle class="spark-dot" cx="${last[0].toFixed(2)}" cy="${last[1].toFixed(2)}" r="3" fill="${color}" opacity="0"/>
+  </svg>`;
+}
+
+function renderCard(q){
+  const isUp = q.change >= 0;
+  const cls = isUp ? 'up' : 'down';
+  const arrow = isUp ? '▲' : '▼';
+  return `
+    <div class="card reveal">
+      <div class="name">${q.name}</div>
+      <div class="value">${fmtInt(q.price)}</div>
+      <div class="delta ${cls}"><span class="arrow">${arrow}</span> ${isUp?'+':''}${fmt(q.change)} pts (${isUp?'+':''}${fmt(q.pct)}%) today</div>
+      <div class="spark-wrap">${sparklineMarkup(q.sparkline, isUp)}</div>
+      <div class="prevclose">Prev. close: ${fmt(q.prevClose)} &middot; as of ${q.date} ${q.time} (delayed feed)</div>
+    </div>`;
+}
+
+function timeAgo(dateStr){
+  const d = new Date(dateStr);
+  const mins = Math.max(0, Math.round((Date.now() - d.getTime())/60000));
+  if(mins < 1) return 'just now';
+  if(mins === 1) return '1 min ago';
+  if(mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins/60);
+  return `${hrs} hr ago`;
+}
+
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if(entry.isIntersecting){
+      entry.target.classList.add('visible');
+      const svg = entry.target.querySelector('.spark-svg');
+      if(svg) drawChart(svg);
+      revealObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.25, rootMargin: '0px 0px -40px 0px' });
+
+function observeReveals(root=document){
+  root.querySelectorAll('.reveal:not(.visible)').forEach(el => revealObserver.observe(el));
+}
+
+function drawChart(svg){
+  const line = svg.querySelector('.spark-line');
+  const area = svg.querySelector('.spark-area');
+  const dot = svg.querySelector('.spark-dot');
+  const halo = svg.querySelector('.spark-dot-halo');
+  if(!line) return;
+  const len = line.getTotalLength();
+  line.style.strokeDasharray = len;
+  line.style.strokeDashoffset = len;
+  requestAnimationFrame(() => {
+    line.style.transition = 'stroke-dashoffset 1.3s cubic-bezier(.16,.84,.44,1)';
+    line.style.strokeDashoffset = 0;
+  });
+  setTimeout(() => {
+    if(area){ area.style.transition = 'opacity 0.8s ease'; area.style.opacity = '1'; }
+    if(dot){ dot.style.transition = 'opacity 0.4s ease'; dot.style.opacity = '1'; }
+    if(halo){
+      halo.style.transition = 'opacity 0.4s ease';
+      halo.style.opacity = '0.35';
+      halo.style.animation = 'haloPulse 2.2s ease-in-out infinite';
+    }
+  }, 1100);
+}
+
+async function loadQuotes(){
+  try{
+    const res = await fetch('/api/quotes');
+    if(!res.ok) throw new Error('quotes ' + res.status);
+    const data = await res.json();
+    document.getElementById('indices').innerHTML =
+      renderCard(data.djia) + renderCard(data.sp500) + renderCard(data.nasdaq);
+    document.getElementById('subtitle').textContent =
+      `Updated ${timeAgo(data.fetchedAt)} · quotes delayed ~15 min`;
+
+    const tapeParts = [data.djia, data.sp500, data.nasdaq].map(q => {
+      const isUp = q.change >= 0;
+      return `<span class="${isUp?'up':'down'}">${q.name.split(' ')[0].toUpperCase()} ${fmtInt(q.price)} ${isUp?'▲':'▼'}${fmt(Math.abs(q.pct))}%</span>`;
+    });
+    const tapeHTML = tapeParts.join('');
+    document.getElementById('tape').innerHTML = tapeHTML + tapeHTML;
+    document.getElementById('errBox').innerHTML = '';
+    observeReveals(document.getElementById('indices'));
+  } catch(err){
+    document.getElementById('errBox').innerHTML = `<div class="err">Couldn't refresh quotes — showing the last data we have. (${err.message})</div>`;
+  }
+}
+
+async function loadNews(){
+  try{
+    const res = await fetch('/api/news');
+    if(!res.ok) throw new Error('news ' + res.status);
+    const items = await res.json();
+    if(!items.length){
+      document.getElementById('newsList').innerHTML = '<div class="news-item reveal"><span class="headline">No headlines available right now.</span></div>';
+      observeReveals(document.getElementById('newsList'));
+      return;
+    }
+    document.getElementById('newsList').innerHTML = items.map((item, i) => `
+      <a class="news-item reveal" style="transition-delay:${i*70}ms" href="${item.link}" target="_blank" rel="noopener">
+        <span class="headline">${item.title}</span>
+        <span class="meta">${item.source || ''}</span>
+      </a>
+    `).join('');
+    observeReveals(document.getElementById('newsList'));
+  } catch(err){
+    document.getElementById('newsList').innerHTML = `<div class="news-item reveal"><span class="headline">Couldn't load headlines right now.</span></div>`;
+    observeReveals(document.getElementById('newsList'));
+  }
+}
+
+function refreshAll(){
+  loadQuotes();
+  loadNews();
+}
+
+document.getElementById('refreshBtn').addEventListener('click', refreshAll);
+observeReveals();
+refreshAll();
+setInterval(loadQuotes, 60 * 1000);
+setInterval(loadNews, 5 * 60 * 1000);
+
+const bgLayer = document.getElementById('bgLayer');
+let ticking = false;
+function updateParallax(){
+  const y = window.scrollY;
+  bgLayer.style.transform = `translateY(${y * 0.18}px)`;
+  ticking = false;
+}
+window.addEventListener('scroll', () => {
+  if(!ticking){
+    requestAnimationFrame(updateParallax);
+    ticking = true;
+  }
+}, { passive: true });
+</script>
+
+</body>
+</html>

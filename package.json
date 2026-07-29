@@ -1,0 +1,11 @@
+{
+  "name": "market-pulse-app",
+  "version": "1.0.0",
+  "description": "Live DJIA / S&P 500 / Nasdaq dashboard with driving-news headlines (Netlify Functions)",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.4.1"
+  }
+}
